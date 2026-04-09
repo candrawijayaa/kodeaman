@@ -36,11 +36,6 @@ class Order extends Model
     // - is_refunded=true tapi is_paid=false
     // - is_delivered=true tapi is_shipped=false
     protected $casts = [
-        'is_paid' => 'boolean',
-        'is_shipped' => 'boolean',
-        'is_delivered' => 'boolean',
-        'is_refunded' => 'boolean',
-        'is_refund_approved' => 'boolean',
         'order_date' => 'datetime',
         'paid_at' => 'datetime',
         'shipped_at' => 'datetime',
@@ -64,6 +59,48 @@ class Order extends Model
     
     // MASALAH: Tidak ada enforcement temporal coupling:
     // - Bisa langsung refunded tanpa melalui paid → shipped → delivered
+
+    public function confirmPayment(): void
+    {
+        if ($this->status !== 'pending') throw new \DomainException('Hanya pesanan berstatus pending yang bisa dibayar.');
+        $this->status = 'paid';
+        $this->paid_at = now();
+        $this->save();
+    }
+
+    public function ship(): void
+    {
+        if ($this->status !== 'paid') throw new \DomainException('Hanya pesanan yang sudah dibayar yang bisa dikirim.');
+        $this->status = 'shipped';
+        $this->shipped_at = now();
+        $this->save();
+    }
+
+    public function confirmDelivery(): void
+    {
+        if ($this->status !== 'shipped') throw new \DomainException('Hanya pesanan yang sudah dikirim yang bisa dikonfirmasi pengirimannya.');
+        $this->status = 'delivered';
+        $this->delivered_at = now();
+        $this->save();
+    }
+
+    public function requestRefund(string $reason): void
+    {
+        if ($this->status !== 'delivered') throw new \DomainException('Hanya pesanan yang sudah diterima yang bisa diajukan pengembalian dana.');
+        $this->refund_requested_at = now();
+        $this->refund_reason = $reason;
+        $this->save();
+    }
+
+    public function approveRefund(): void
+    {
+        if (!$this->refund_requested_at || $this->status === 'refunded') {
+            throw new \DomainException('Permintaan persetujuan pengembalian dana tidak valid.');
+        }
+        $this->status = 'refunded';
+        $this->refunded_at = now();
+        $this->save();
+    }
     
     public function user()
     {

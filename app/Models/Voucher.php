@@ -32,14 +32,11 @@ class Voucher extends Model
     
     // MASALAH: Boolean flag hell
     protected $casts = [
-        'is_active' => 'boolean',
-        'is_expired' => 'boolean',
-        'is_used_up' => 'boolean',
-        'is_first_order_only' => 'boolean',
-        'is_stackable' => 'boolean',
-        'is_reusable' => 'boolean',
         'valid_from' => 'datetime',
         'valid_until' => 'datetime',
+        'discount_value' => 'decimal:2',
+        'min_purchase' => 'decimal:2',
+        'max_discount' => 'decimal:2',
     ];
     
     // MASALAH: Tidak ada method untuk:
@@ -71,6 +68,57 @@ class Voucher extends Model
     // MASALAH: Kombinasi boolean invalid bisa terjadi:
     // - is_active=true tapi is_expired=true
     // - is_used_up=false tapi usage_count >= max_usage
+
+    public function isActive(): bool
+    {
+        if ($this->valid_from && $this->valid_from->isFuture()) return false;
+        if ($this->valid_until && $this->valid_until->isPast()) return false;
+        return true;
+    }
+
+    public function isUsedUp(): bool
+    {
+        return $this->usage_count >= $this->max_usage;
+    }
+
+    public function meetsMinimumPurchase(float $amount): bool
+    {
+        return $amount >= $this->min_purchase;
+    }
+
+    public function calculateDiscount(float $amount): float
+    {
+        if ($this->discount_type === 'percentage') {
+            $discount = ($amount * $this->discount_value) / 100;
+            if ($this->max_discount !== null && $discount > $this->max_discount) {
+                return (float) $this->max_discount;
+            }
+            return (float) $discount;
+        }
+
+        return (float) $this->discount_value;
+    }
+
+    public function canBeRedeemedBy(User $user, float $orderAmount): bool
+    {
+        if (!$this->isActive()) return false;
+        if ($this->isUsedUp()) return false;
+        if (!$this->meetsMinimumPurchase($orderAmount)) return false;
+        
+        return true; // Extra constraints like max_usage_per_user require repository/query involvement
+    }
+
+    public function redeem(User $user, float $orderAmount): float
+    {
+        if (!$this->canBeRedeemedBy($user, $orderAmount)) {
+            throw new \DomainException("Voucher tidak memenuhi syarat untuk diredeem.");
+        }
+        
+        $this->usage_count++;
+        $this->save();
+
+        return $this->calculateDiscount($orderAmount);
+    }
     
     public function redemptions()
     {

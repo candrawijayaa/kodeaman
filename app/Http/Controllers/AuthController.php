@@ -6,6 +6,9 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * MODUL 1: Authentication Controller
@@ -21,50 +24,87 @@ class AuthController extends Controller
 {
     public function login(Request $request)
     {
-        $credentials = $request->only('email', 'password');
-        
-        // MASALAH: Tidak ada rate limiting, bisa brute force
-        // MASALAH: Tidak ada logging untuk failed attempts
-        if (!Auth::attempt($credentials)) {
-            return back()->withErrors([
-                'email' => 'Invalid credentials'
-            ]);
+        $request->validate([
+            'email' => 'required|email',
+            'password' => 'required',
+        ]);
+
+        $throttleKey = Str::lower($request->input('email')) . '|' . $request->ip();
+
+        // Mencegah brute force
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            Log::warning('Terdeteksi serangan brute force pada login', ['ip' => $request->ip(), 'email' => $request->email]);
+            $seconds = RateLimiter::availableIn($throttleKey);
+            return response()->json([
+                'error' => "Terlalu banyak percobaan. Silakan coba lagi dalam {$seconds} detik."
+            ], 429);
         }
-        
-        // MASALAH: Session tidak di-bind ke device fingerprint
-        // Session bisa dicuri dan dipakai di device lain
+
+        $credentials = $request->only('email', 'password');
+
+        if (!Auth::attempt($credentials)) {
+            RateLimiter::hit($throttleKey);
+            Log::warning('Percobaan login gagal', ['ip' => $request->ip(), 'email' => $request->email]);
+            return response()->json([
+                'error' => 'Kredensial tidak valid'
+            ], 401);
+        }
+
+        RateLimiter::clear($throttleKey);
+
+        // Regenerasi sesi dan bind ke info device
         $request->session()->regenerate();
-        
-        return redirect()->intended('dashboard');
+        $request->session()->put('device_fingerprint', md5($request->userAgent() . $request->ip()));
+
+        $user = Auth::user();
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'message' => 'Login berhasil',
+            'access_token' => $token,
+            'token_type' => 'Bearer',
+            'user' => $user
+        ]);
     }
-    
+
     public function register(Request $request)
     {
-        // MASALAH: Validasi hanya di controller
         $request->validate([
             'name' => 'required',
             'email' => 'required|email|unique:users',
             'password' => 'required|min:6',
         ]);
-        
-        // MASALAH: User model hanya anemic data container
+
+        // Idealnya logika ini berada di AuthService atau User factory method
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
         ]);
-        
+
         Auth::login($user);
-        
-        return redirect('dashboard');
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'message' => 'Registrasi berhasil',
+            'access_token' => $token,
+            'token_type' => 'Bearer',
+            'user' => $user
+        ]);
     }
-    
+
     public function logout(Request $request)
     {
+        if ($request->user()) {
+            $request->user()->currentAccessToken()->delete();
+        }
+        
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        
-        return redirect('/');
+
+        return response()->json([
+            'message' => 'Logout berhasil'
+        ]);
     }
 }

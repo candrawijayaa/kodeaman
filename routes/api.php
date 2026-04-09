@@ -7,12 +7,12 @@ use App\Http\Controllers\VoucherController;
 use Illuminate\Support\Facades\Route;
 
 // Auth routes
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->name('login');
 Route::post('/register', [AuthController::class, 'register']);
-Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth');
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 
 // Order routes
-Route::middleware('auth')->group(function () {
+Route::middleware('auth:sanctum')->group(function () {
     Route::post('/orders', [OrderController::class, 'create']);
     Route::post('/orders/{id}/pay', [OrderController::class, 'pay']);
     Route::post('/orders/{id}/ship', [OrderController::class, 'ship']);
@@ -23,7 +23,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // Wallet routes
-Route::middleware('auth')->group(function () {
+Route::middleware('auth:sanctum')->group(function () {
     Route::post('/wallets/deposit', [WalletController::class, 'deposit']);
     Route::post('/wallets/withdraw', [WalletController::class, 'withdraw']);
     Route::post('/wallets/transfer', [WalletController::class, 'transfer']);
@@ -31,14 +31,14 @@ Route::middleware('auth')->group(function () {
 });
 
 // Voucher routes
-Route::middleware('auth')->group(function () {
+Route::middleware('auth:sanctum')->group(function () {
     Route::post('/vouchers/redeem', [VoucherController::class, 'redeem']);
     Route::post('/vouchers/apply', [VoucherController::class, 'apply']);
     Route::post('/vouchers', [VoucherController::class, 'create']);
 });
 
 // Token routes
-Route::middleware('auth')->group(function () {
+Route::middleware('auth:sanctum')->group(function () {
     Route::post('/token/refresh', [AuthController::class, 'refreshToken']);
     Route::post('/token/revoke', [AuthController::class, 'revokeToken']);
     Route::get('/tokens', [AuthController::class, 'listTokens']);

@@ -17,10 +17,9 @@ return new class extends Migration
             $table->rememberToken();
             $table->timestamps();
             
-            // MASALAH: Tidak ada field untuk lockout
-            // Seharusnya ada:
-            // $table->timestamp('locked_until')->nullable();
-            // $table->integer('failed_login_attempts')->default(0);
+            // Solusi: Tambahkan field untuk lockout
+            $table->timestamp('locked_until')->nullable();
+            $table->integer('failed_login_attempts')->default(0);
         });
     }
 

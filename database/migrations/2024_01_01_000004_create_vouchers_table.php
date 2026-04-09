@@ -12,27 +12,21 @@ return new class extends Migration
             $table->id();
             $table->string('code')->unique();
             
-            // MASALAH: discount_type string bebas, bisa typo
-            $table->string('discount_type');
+            // Solusi: Gunakan enum
+            $table->enum('discount_type', ['fixed', 'percentage']);
             
-            // MASALAH: Semua bisa negatif
-            $table->decimal('discount_value', 10, 2);
-            $table->decimal('min_purchase', 10, 2)->default(0);
-            $table->decimal('max_discount', 10, 2)->nullable();
+            // Solusi: Gunakan unsignedDecimal/unsignedInteger
+            $table->unsignedDecimal('discount_value', 10, 2);
+            $table->unsignedDecimal('min_purchase', 10, 2)->default(0);
+            $table->unsignedDecimal('max_discount', 10, 2)->nullable();
             
-            $table->integer('max_usage')->default(1);
-            $table->integer('usage_count')->default(0);
+            $table->unsignedInteger('max_usage')->default(1);
+            $table->unsignedInteger('usage_count')->default(0);
             
-            // MASALAH: Boolean flag hell
-            $table->boolean('is_active')->default(true);
-            $table->boolean('is_expired')->default(false);
-            $table->boolean('is_used_up')->default(false);
-            $table->boolean('is_first_order_only')->default(false);
-            $table->boolean('is_stackable')->default(false);
-            $table->boolean('is_reusable')->default(false);
+            // Solusi: Boolean flag hell telah dihilangkan menggunakan logic di controller dan field timestamps
             
-            $table->timestamp('valid_from');
-            $table->timestamp('valid_until');
+            $table->timestamp('valid_from')->nullable();
+            $table->timestamp('valid_until')->nullable();
             
             $table->timestamps();
         });

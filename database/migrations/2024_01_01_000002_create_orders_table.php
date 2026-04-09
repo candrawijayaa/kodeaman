@@ -12,18 +12,13 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained();
             
-            // MASALAH: amount sebagai decimal, bisa negatif
-            $table->decimal('amount', 10, 2);
+            // Solusi: Gunakan unsignedDecimal agar tidak bisa negatif
+            $table->unsignedDecimal('amount', 10, 2);
             
-            // MASALAH: status sebagai string, bisa typo
-            $table->string('status');
+            // Solusi: Gunakan enum agar tidak bisa typo
+            $table->enum('status', ['pending', 'paid', 'shipped', 'delivered', 'refunded'])->default('pending');
             
-            // MASALAH: Boolean flag hell
-            $table->boolean('is_paid')->default(false);
-            $table->boolean('is_shipped')->default(false);
-            $table->boolean('is_delivered')->default(false);
-            $table->boolean('is_refunded')->default(false);
-            $table->boolean('is_refund_approved')->default(false);
+            // Solusi: Boolean flag hell telah dihilangkan karena redundan dengan status dan timestamps
             
             $table->timestamp('order_date');
             $table->timestamp('paid_at')->nullable();
